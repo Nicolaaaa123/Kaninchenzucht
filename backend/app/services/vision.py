@@ -35,7 +35,7 @@ class EvaluationCardExtraction(BaseModel):
     notes: str | None = None  # alles, was nicht in ein anderes Feld passt (z.B. Vermerke, unleserliche Stellen)
 
 
-PROMPT = """Das ist ein Foto einer Bewertungskarte für eine Kaninchenausstellung \
+PROMPT = """Das ist ein Foto oder Scan einer Bewertungskarte für eine Kaninchenausstellung \
 (Standard Rassekaninchen Schweiz). Die Karte ist oft handschriftlich ausgefüllt.
 
 Lies alle erkennbaren Felder aus:
@@ -78,6 +78,9 @@ def extract_evaluation_card_with_usage(
     client = anthropic.Anthropic(api_key=settings.anthropic_api_key)
     image_data = base64.standard_b64encode(image_bytes).decode("utf-8")
 
+    # PDFs (z.B. vom Scanner) gehen als Dokument, Fotos als Bild an die API.
+    block_type = "document" if media_type == "application/pdf" else "image"
+
     response = client.messages.parse(
         model=MODEL,
         max_tokens=4096,
@@ -86,7 +89,7 @@ def extract_evaluation_card_with_usage(
                 "role": "user",
                 "content": [
                     {
-                        "type": "image",
+                        "type": block_type,
                         "source": {"type": "base64", "media_type": media_type, "data": image_data},
                     },
                     {"type": "text", "text": PROMPT},

@@ -1,5 +1,6 @@
 import base64
 
+import anthropic
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from sqlalchemy.orm import Session
 
@@ -16,7 +17,7 @@ ALLOWED_TYPES = {
     "image/jpeg": "jpg",
     "image/png": "png",
     "image/webp": "webp",
-    "image/heic": "heic",
+    "application/pdf": "pdf",
 }
 
 
@@ -31,7 +32,7 @@ async def scan_evaluation_card(
     gespeichert, um Speicherplatz zu sparen. Nach dem Bestätigen ist nur noch
     die ausgelesene Bewertung (Zahlen/Text) dauerhaft gespeichert."""
     if file.content_type not in ALLOWED_TYPES:
-        raise HTTPException(status_code=415, detail="Bitte ein Foto (JPEG, PNG, WEBP oder HEIC) hochladen")
+        raise HTTPException(status_code=415, detail="Bitte ein Foto (JPEG, PNG, WEBP) oder ein PDF hochladen")
 
     # Kontingent des Logins prüfen, bevor etwas kostet
     usage.check_quota(db, current_user, usage.KIND_SCAN)
@@ -44,6 +45,10 @@ async def scan_evaluation_card(
         extraction, tokens_in, tokens_out = extract_evaluation_card_with_usage(image_bytes, file.content_type)
     except VisionNotConfigured as e:
         raise HTTPException(status_code=503, detail=str(e))
+    except anthropic.AuthenticationError:
+        raise HTTPException(status_code=502, detail="Ungültiger Anthropic API-Key.")
+    except anthropic.APIStatusError as e:
+        raise HTTPException(status_code=502, detail=f"Scan fehlgeschlagen: {e.message}")
     usage.record_usage(db, current_user, usage.KIND_SCAN, tokens_in, tokens_out)
 
     photo_data_uri = f"data:{file.content_type};base64,{base64.standard_b64encode(image_bytes).decode('utf-8')}"

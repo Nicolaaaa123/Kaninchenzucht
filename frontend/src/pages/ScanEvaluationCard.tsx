@@ -125,7 +125,7 @@ export function ScanEvaluationCard() {
       <h1>Bewertungskarte scannen</h1>
       <QuotaHint kind="scan" refreshKey={uploading ? 0 : 1} />
       <p className="hint" style={{ marginBottom: 16 }}>
-        Foto der Bewertungskarte aufnehmen oder hochladen. Claude liest die Felder aus — bitte danach
+        Foto der Bewertungskarte aufnehmen oder ein Foto bzw. PDF hochladen. Claude liest die Felder aus — bitte danach
         prüfen und korrigieren, bevor du speicherst. Nichts wird automatisch übernommen.
       </p>
 
@@ -133,8 +133,7 @@ export function ScanEvaluationCard() {
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/heic"
-          capture="environment"
+          accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"
           onChange={handleFileSelected}
           disabled={uploading}
         />
@@ -145,11 +144,19 @@ export function ScanEvaluationCard() {
       {result && (
         <form className="card section" onSubmit={handleSave}>
           <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
-            <img
-              src={result.photo_data_uri}
-              alt="Bewertungskarte"
-              style={{ maxWidth: 220, borderRadius: 8, border: "1px solid var(--color-border)" }}
-            />
+            {result.photo_data_uri.startsWith("data:application/pdf") ? (
+              <iframe
+                src={result.photo_data_uri}
+                title="Bewertungskarte"
+                style={{ width: 260, height: 360, borderRadius: 8, border: "1px solid var(--color-border)" }}
+              />
+            ) : (
+              <img
+                src={result.photo_data_uri}
+                alt="Bewertungskarte"
+                style={{ maxWidth: 220, borderRadius: 8, border: "1px solid var(--color-border)" }}
+              />
+            )}
             <div style={{ flex: 1, minWidth: 240 }}>
               {saveError && <div className="error-banner">{saveError}</div>}
               <div className="field">
