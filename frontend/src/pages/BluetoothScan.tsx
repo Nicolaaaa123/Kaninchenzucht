@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { animalLabel } from "../utils/animalLabel";
+import type { AnimalListItem } from "../api/types";
 import {
   COMMON_BLE_SERVICE_UUIDS,
   isBluetoothReaderConfigured,
@@ -38,6 +39,25 @@ export function BluetoothScan() {
   const [discovered, setDiscovered] = useState<DiscoveredService[]>([]);
   const [lastReading, setLastReading] = useState<string | null>(null);
   const [lookupResult, setLookupResult] = useState<string | null>(null);
+  const [candidates, setCandidates] = useState<AnimalListItem[]>([]);
+  const [typed, setTyped] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  function submitTyped(value: string) {
+    const identifier = value.trim();
+    if (!identifier) return;
+    setTyped(""); // Feld frei für den nächsten Scan
+    inputRef.current?.focus();
+    handleLookup(identifier);
+  }
+
+  // Manche Leser schicken kein "Enter" hinterher: eine lange Chip-Nummer nach kurzer Pause selbst absenden
+  useEffect(() => {
+    if (typed.replace(/\D/g, "").length < 15) return;
+    const timer = setTimeout(() => submitTyped(typed), 500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typed]);
 
   function saveConfig() {
     saveBluetoothReaderConfig(config);
@@ -47,17 +67,15 @@ export function BluetoothScan() {
   async function handleLookup(identifier: string) {
     setLastReading(identifier);
     setLookupResult(null);
+    setCandidates([]);
     try {
       const res = await api.animals.lookup(identifier);
       if (res.matched_animal) {
         setLookupResult(`Gefunden: ${animalLabel(res.matched_animal)} — springe zur Tierseite…`);
         setTimeout(() => navigate(`/tiere/${res.matched_animal!.id}`), 800);
       } else if (res.candidate_animals.length > 1) {
-        setLookupResult(
-          `Mehrdeutig — passt auf ${res.candidate_animals.length} Tiere: ${res.candidate_animals
-            .map((a) => animalLabel(a))
-            .join(", ")}`,
-        );
+        setCandidates(res.candidate_animals);
+        setLookupResult(`Passt auf ${res.candidate_animals.length} Tiere — bitte das richtige antippen:`);
       } else {
         setLookupResult(`Kein Tier zu "${identifier}" gefunden.`);
       }
@@ -157,11 +175,63 @@ export function BluetoothScan() {
 
   return (
     <div>
-      <h1>Bluetooth-Chip-Scanner</h1>
-      <p className="hint" style={{ marginBottom: 16 }}>
-        Funktioniert nur in Chrome/Edge (Android oder Desktop) — Web Bluetooth wird von Safari auf
-        iPhone/iPad nicht unterstützt.
-      </p>
+      <h1>Chip-Scanner</h1>
+
+      <div className="card section">
+        <h2>Nummer scannen oder eintippen</h2>
+        <p className="hint" style={{ marginBottom: 12 }}>
+          Für Lesegeräte, die wie eine Tastatur arbeiten: Gerät in den Bluetooth-Einstellungen des Handys koppeln,
+          dann ins Feld tippen und den Chip scannen. Du kannst die Nummer auch von Hand eingeben (die letzten
+          Stellen genügen).
+        </p>
+        <form
+          className="toolbar"
+          style={{ marginBottom: 0 }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            submitTyped(typed);
+          }}
+        >
+          <input
+            ref={inputRef}
+            type="text"
+            autoFocus
+            autoComplete="off"
+            placeholder="Chip-Nummer…"
+            aria-label="Chip-Nummer"
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            style={{ flex: 1 }}
+          />
+          <button className="btn" type="submit">
+            Suchen
+          </button>
+        </form>
+        {lastReading && (
+          <p style={{ marginTop: 12 }}>
+            Letzte gelesene Nummer: <strong>{lastReading}</strong>
+          </p>
+        )}
+        {lookupResult && <p className="hint">{lookupResult}</p>}
+        {candidates.length > 0 && (
+          <div className="list" style={{ marginTop: 8 }}>
+            {candidates.map((c) => (
+              <Link className="list-item" to={`/tiere/${c.id}`} key={c.id}>
+                {animalLabel(c)}
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <details className="section">
+        <summary style={{ cursor: "pointer", marginBottom: 12 }}>
+          Lesegerät mit Bluetooth Low Energy direkt koppeln (nur falls der Weg oben nicht geht)
+        </summary>
+        <p className="hint" style={{ marginBottom: 12 }}>
+          Funktioniert nur in Chrome oder Edge (Android oder Computer), nicht auf iPhone/iPad. Auf Android braucht
+          Chrome die Berechtigung "Geräte in der Nähe".
+        </p>
 
       {!supported && (
         <div className="error-banner">
@@ -225,12 +295,6 @@ export function BluetoothScan() {
                 Gerät koppeln &amp; auf Scans warten
               </button>
             </div>
-            {lastReading && (
-              <p>
-                Letzte gelesene Nummer: <strong>{lastReading}</strong>
-              </p>
-            )}
-            {lookupResult && <p className="hint">{lookupResult}</p>}
           </div>
 
           <div className="card section">
@@ -282,6 +346,7 @@ export function BluetoothScan() {
           </div>
         </>
       )}
+      </details>
     </div>
   );
 }
