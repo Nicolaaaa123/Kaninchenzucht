@@ -26,6 +26,7 @@ class PedigreeService:
         self.db = db
         self._cache: dict[uuid.UUID, models.Animal | None] = {}
         self._kinship_cache: dict[tuple[str, str], float] = {}
+        self._generation_cache: dict[uuid.UUID, int] = {}
 
     def _get(self, animal_id: uuid.UUID | None) -> models.Animal | None:
         if animal_id is None:
@@ -33,6 +34,19 @@ class PedigreeService:
         if animal_id not in self._cache:
             self._cache[animal_id] = self.db.get(models.Animal, animal_id)
         return self._cache[animal_id]
+
+    def _generation(self, animal_id: uuid.UUID | None, seen: frozenset = frozenset()) -> int:
+        """Anzahl bekannter Generationen über einem Tier (Gründer = 0). Ein Vorfahre
+        hat damit immer einen kleineren Wert als sein Nachkomme."""
+        if animal_id in self._generation_cache:
+            return self._generation_cache[animal_id]
+        animal = self._get(animal_id)
+        if animal is None or animal_id in seen:  # seen: Schutz vor Zirkeln durch Eingabefehler
+            return 0
+        parents = [p for p in (animal.mother_id, animal.father_id) if p is not None]
+        result = 1 + max(self._generation(p, seen | {animal_id}) for p in parents) if parents else 0
+        self._generation_cache[animal_id] = result
+        return result
 
     def kinship(self, id1: uuid.UUID | None, id2: uuid.UUID | None) -> float:
         if id1 is None or id2 is None:
@@ -48,17 +62,15 @@ class PedigreeService:
             else:
                 result = 0.5 * (1 + self.kinship(a.mother_id, a.father_id))
         else:
-            # Expand whichever of the two has recorded parents. Always expanding
-            # id1 (regardless of whether id1 or id2 actually has ancestry data)
-            # would incorrectly collapse to 0 whenever id1 happens to be a
-            # founder, even if id2 descends from id1 (e.g. full siblings whose
-            # shared parents are themselves founders).
-            a1 = self._get(id1)
-            a2 = self._get(id2)
-            if a1 is not None and (a1.mother_id or a1.father_id):
-                result = 0.5 * (self.kinship(a1.mother_id, id2) + self.kinship(a1.father_id, id2))
-            elif a2 is not None and (a2.mother_id or a2.father_id):
-                result = 0.5 * (self.kinship(id1, a2.mother_id) + self.kinship(id1, a2.father_id))
+            # Die Rekursionsformel gilt nur, wenn man das Tier auflöst, das KEIN
+            # Vorfahre des anderen ist -- also das jüngere (mit mehr Generationen
+            # über sich). Löst man stattdessen z.B. die Mutter auf, fällt ihre
+            # direkte Verwandtschaft zum Sohn unter den Tisch.
+            if self._generation(id1) < self._generation(id2):
+                id1, id2 = id2, id1
+            younger = self._get(id1)
+            if younger is not None and (younger.mother_id or younger.father_id):
+                result = 0.5 * (self.kinship(younger.mother_id, id2) + self.kinship(younger.father_id, id2))
             else:
                 result = 0.0
 

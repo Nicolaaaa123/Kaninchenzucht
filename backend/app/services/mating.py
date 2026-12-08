@@ -14,8 +14,13 @@ Faustregel, die vier Signale gewichtet zusammenführt:
    abschneidet
 
 Jede Komponente wird auf 0–1 normiert, die vier Gewichte (Default je 1.0)
-bestimmen den gewichteten Mittelwert. Die Rangliste ist als Diskussionsbasis
-gedacht, nicht als automatische Zuchtentscheidung.
+bestimmen den gewichteten Mittelwert. Bewusst streng: Punkte zählen erst ab
+92 (voll ab 97.5), Inzucht kostet schnell Punkte (ab 12.5 % keine mehr), fehlt
+eine Bewertung, zählt die Qualität als schwach. Zusätzlich deckelt ein
+Höchstwert den Score bei enger Verwandtschaft oder fehlender Bewertung, damit
+ein unbekanntes oder nah verwandtes Tier nie oben als "top" erscheint.
+Die Rangliste ist als Diskussionsbasis gedacht, nicht als automatische
+Zuchtentscheidung.
 """
 
 import uuid
@@ -26,6 +31,29 @@ from sqlalchemy.orm import Session, joinedload
 
 from app import models
 from app.services.pedigree import PedigreeService
+
+# Gesamtpunktzahl: darunter 0, ab dem oberen Wert volle Wertung
+TOTAL_LOW, TOTAL_TOP = 92.0, 97.5
+# Einzelne Fokus-Position in Prozent vom Höchstwert
+FOCUS_LOW = 90.0
+# Im Schnitt so viele Prozentpunkte besser (wo das Basistier schwächer ist) = volle Wertung
+COMPLEMENT_FULL = 3.0
+# Ab diesem Inzuchtkoeffizienten gibt es für diese Komponente keine Punkte mehr
+COI_ZERO = 0.125
+# Qualität, wenn keine Bewertung vorliegt (unbekannt zählt als schwach)
+UNKNOWN_QUALITY = 0.25
+# Höchstmöglicher Score
+CAP_NO_EVALUATION = 0.60
+CAP_COI = ((0.25, 0.10), (0.125, 0.30), (0.0625, 0.55), (0.03125, 0.80))
+
+
+def _clamp(value: float) -> float:
+    return min(1.0, max(0.0, value))
+
+
+def score_cap(coefficient: float, has_evaluation: bool) -> float:
+    cap = next((limit for threshold, limit in CAP_COI if coefficient >= threshold - 1e-9), 1.0)
+    return cap if has_evaluation else min(cap, CAP_NO_EVALUATION)
 
 
 @dataclass
@@ -112,31 +140,42 @@ def suggest_mates(
         shared = set(base_pct) & set(cand_pct)
         complement_diffs = {label: cand_pct[label] - base_pct[label] for label in shared}
         complement_score = (
-            sum(max(d, 0) for d in complement_diffs.values()) / len(complement_diffs) / 100
+            _clamp(sum(max(d, 0) for d in complement_diffs.values()) / len(complement_diffs) / COMPLEMENT_FULL)
             if complement_diffs
             else None
         )
 
-        focus_values = [cand_pct[label] for label in focus_categories if label in cand_pct]
-        focus_score = (sum(focus_values) / len(focus_values) / 100) if focus_values else None
+        focus_score = (
+            sum(_clamp((cand_pct.get(label, FOCUS_LOW) - FOCUS_LOW) / (100 - FOCUS_LOW)) for label in focus_categories)
+            / len(focus_categories)
+            if focus_categories
+            else None
+        )
 
-        total_norm = (cand_eval.total_score / 100) if cand_eval and cand_eval.total_score else None
-        inbreeding_norm = max(0.0, 1 - coefficient)
+        has_evaluation = bool(cand_eval and cand_eval.total_score)
+        total_norm = (
+            _clamp((cand_eval.total_score - TOTAL_LOW) / (TOTAL_TOP - TOTAL_LOW)) if has_evaluation else UNKNOWN_QUALITY
+        )
+        inbreeding_norm = _clamp(1 - coefficient / COI_ZERO)
 
-        parts: list[tuple[float, float]] = [(inbreeding_norm, weight_inbreeding)]
-        if total_norm is not None:
-            parts.append((total_norm, weight_total))
+        parts: list[tuple[float, float]] = [(inbreeding_norm, weight_inbreeding), (total_norm, weight_total)]
         if complement_score is not None:
             parts.append((complement_score, weight_complement))
         if focus_score is not None:
             parts.append((focus_score, weight_focus))
         weight_sum = sum(w for _, w in parts) or 1.0
-        final_score = sum(v * w for v, w in parts) / weight_sum
+        final_score = min(sum(v * w for v, w in parts) / weight_sum, score_cap(coefficient, has_evaluation))
 
         reasons = []
         if cand_eval and cand_eval.total_score:
             reasons.append(f"Gesamtpunktzahl letzte Bewertung: {cand_eval.total_score}")
+        else:
+            reasons.append("Noch keine Bewertung — Qualität unbekannt (Score höchstens 60)")
         reasons.append(f"Inzuchtkoeffizient der Nachkommen: {round(coefficient * 100, 2)}%")
+        if coefficient >= 0.125 - 1e-9:
+            reasons.append("Eng verwandt (z.B. Eltern/Kind, Geschwister, Grosseltern/Enkel) — nicht empfohlen")
+        if not (candidate.mother_id and candidate.father_id):
+            reasons.append("Abstammung unvollständig — Verwandtschaft evtl. höher als angezeigt")
         if focus_categories:
             for label in focus_categories:
                 if label in cand_pct:

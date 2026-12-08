@@ -45,6 +45,11 @@ export function MatingSuggestions() {
         Stärken/Schwächen und optional gezielt gewählten Bewertungspositionen — kein genetisches
         Zuchtwertmodell, sondern eine Diskussionsgrundlage. Gewichtung nach Belieben anpassen.
       </p>
+      <p className="hint" style={{ marginBottom: 16 }}>
+        Die farbige Zahl ist der <strong>Inzuchtkoeffizient der Nachkommen</strong>: grün unter 3.1 %, gelb ab
+        3.1 %, rot ab 12.5 %. Er berücksichtigt nur eingetragene Eltern. Der <strong>Score</strong> (0–100) ist
+        streng: Punkte zählen erst ab 92, ohne Bewertung höchstens 60, bei enger Verwandtschaft stark gedeckelt.
+      </p>
 
       <div className="card section">
         <div className="form-grid">
@@ -151,7 +156,7 @@ export function MatingSuggestions() {
               </div>
               <div style={{ textAlign: "right" }}>
                 <span className={`badge ${coiRiskClass(s.inbreeding_coefficient)}`}>
-                  {coiLabel(s.inbreeding_coefficient)}
+                  Inzucht {coiLabel(s.inbreeding_coefficient)}
                 </span>
                 <div className="hint" style={{ marginTop: 4 }}>
                   Score {(s.final_score * 100).toFixed(0)}
