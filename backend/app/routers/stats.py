@@ -186,6 +186,7 @@ def season_evaluations(
             models.EvaluationScore.points,
             models.EvaluationScore.max_points,
             models.Breed.name,
+            models.EvaluationScore.position_number,
         )
         .select_from(models.EvaluationScore)
         .join(models.Evaluation)
@@ -202,11 +203,14 @@ def season_evaluations(
     # kann je nach Kartenformat 10 oder 20 Punkte wert sein (z.B. "Farbe und
     # Glanz"), das darf nicht in einem Durchschnitt landen.
     buckets: dict[tuple[int, str, str, int], list[float]] = {}
-    for evaluated_on, category_label, points, max_points, breed_name in db.execute(stmt).all():
+    # Platz der Position auf der Bewertungskarte, für die Reihenfolge in der Anzeige
+    position_numbers: dict[tuple[int, str, str, int], Counter] = {}
+    for evaluated_on, category_label, points, max_points, breed_name, position_number in db.execute(stmt).all():
         if not max_points:
             continue
         key = (season_start_year(evaluated_on), breed_name or "Ohne Rasse", category_label, max_points)
         buckets.setdefault(key, []).append(points)
+        position_numbers.setdefault(key, Counter())[position_number] += 1
 
     return [
         schemas.SeasonEvaluationStatOut(
@@ -214,6 +218,7 @@ def season_evaluations(
             season_start=start_year,
             breed_name=breed_name,
             category_label=category_label,
+            position_number=position_numbers[(start_year, breed_name, category_label, max_points)].most_common(1)[0][0],
             avg_points=round(statistics.mean(values), 1),
             max_points=max_points,
             sample_count=len(values),

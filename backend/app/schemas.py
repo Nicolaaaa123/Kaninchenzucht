@@ -565,6 +565,7 @@ class SeasonEvaluationStatOut(BaseModel):
     season_start: int  # Startjahr, z.B. 2025 -- zum Sortieren
     breed_name: str
     category_label: str
+    position_number: int = 0
     avg_points: float
     max_points: int
     sample_count: int

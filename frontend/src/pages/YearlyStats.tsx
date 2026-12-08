@@ -28,9 +28,12 @@ export function YearlyStats() {
   );
 
   const positionOptions = useMemo(() => {
-    const labels = new Set<string>();
-    for (const row of evaluations.data ?? []) labels.add(row.category_label);
-    return Array.from(labels).sort();
+    // Reihenfolge wie auf der Bewertungskarte
+    const labels = new Map<string, number>();
+    for (const row of evaluations.data ?? []) {
+      labels.set(row.category_label, Math.min(row.position_number, labels.get(row.category_label) ?? row.position_number));
+    }
+    return Array.from(labels.keys()).sort((a, b) => labels.get(a)! - labels.get(b)! || a.localeCompare(b));
   }, [evaluations.data]);
 
   const chartData = useMemo(() => {
@@ -170,11 +173,19 @@ export function YearlyStats() {
                 {rows
                   .slice()
                   .filter((r) => position === ALL_POSITIONS || r.category_label === position)
-                  .sort((a, b) => b.avg_points / b.max_points - a.avg_points / a.max_points)
+                  .sort(
+                    (a, b) =>
+                      a.breed_name.localeCompare(b.breed_name) ||
+                      a.position_number - b.position_number ||
+                      a.category_label.localeCompare(b.category_label),
+                  )
                   .map((r) => (
                     <tr key={`${r.breed_name}-${r.category_label}-${r.max_points}`}>
                       <td>{r.breed_name}</td>
-                      <td>{r.category_label}</td>
+                      <td>
+                        {r.position_number ? `${r.position_number}. ` : ""}
+                        {r.category_label}
+                      </td>
                       <td>
                         {r.avg_points} / {r.max_points}
                       </td>

@@ -111,6 +111,7 @@ export interface SeasonEvaluationStat {
   season_start: number; // 2025
   breed_name: string;
   category_label: string;
+  position_number: number;
   avg_points: number;
   max_points: number;
   sample_count: number;
