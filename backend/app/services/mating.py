@@ -3,10 +3,12 @@
 Kein genetisches Zuchtwert-Modell — eine transparente, nachvollziehbare
 Faustregel, die vier Signale gewichtet zusammenführt:
 
-1. Gesamtpunktzahl der letzten Bewertung des Partners (Qualität an sich)
+1. Gesamtpunktzahl der besten Bewertung des Partners (Qualität an sich -- die
+   beste statt der letzten Karte, weil spätere Schauen ausserhalb der Bestform
+   das Bild verfälschen; gilt auch für die Positionen unter 3 und 4)
 2. Inzuchtkoeffizient der (hypothetischen) Nachkommen (niedriger = besser)
 3. "Ergänzung": wie sehr die Stärken des Partners genau dort liegen, wo das
-   Basistier in seiner letzten Bewertung schwächer abschnitt (über alle
+   Basistier in seiner besten Bewertung schwächer abschnitt (über alle
    gemeinsamen Bewertungspositionen)
 4. "Fokus-Positionen": frei wählbare einzelne Bewertungspositionen (z.B.
    "Farbe und Glanz"), bei denen gezielt nur die Stärke des Partners in genau
@@ -67,13 +69,14 @@ class MatingCandidate:
     reasons: list[str] = field(default_factory=list)
 
 
-def _latest_evaluation(db: Session, animal_id: uuid.UUID) -> models.Evaluation | None:
+def _best_evaluation(db: Session, animal_id: uuid.UUID) -> models.Evaluation | None:
+    """Karte mit der höchsten Gesamtpunktzahl; bei Gleichstand die neuere."""
     return (
         db.execute(
             select(models.Evaluation)
             .options(joinedload(models.Evaluation.scores))
             .where(models.Evaluation.animal_id == animal_id)
-            .order_by(models.Evaluation.evaluated_on.desc())
+            .order_by(models.Evaluation.total_score.desc().nulls_last(), models.Evaluation.evaluated_on.desc())
             .limit(1)
         )
         .unique()
@@ -127,12 +130,12 @@ def suggest_mates(
         return []
 
     pedigree = PedigreeService(db)
-    base_eval = _latest_evaluation(db, base_animal.id)
+    base_eval = _best_evaluation(db, base_animal.id)
     base_pct = _pct_by_category(base_eval)
 
     results: list[MatingCandidate] = []
     for candidate in candidates:
-        cand_eval = _latest_evaluation(db, candidate.id)
+        cand_eval = _best_evaluation(db, candidate.id)
         cand_pct = _pct_by_category(cand_eval)
 
         coefficient = pedigree.inbreeding_coefficient(base_animal.id, candidate.id)
@@ -168,7 +171,7 @@ def suggest_mates(
 
         reasons = []
         if cand_eval and cand_eval.total_score:
-            reasons.append(f"Gesamtpunktzahl letzte Bewertung: {cand_eval.total_score}")
+            reasons.append(f"Beste Bewertung: {cand_eval.total_score} Punkte ({cand_eval.evaluated_on:%d.%m.%Y})")
         else:
             reasons.append("Noch keine Bewertung — Qualität unbekannt (Score höchstens 60)")
         reasons.append(f"Inzuchtkoeffizient der Nachkommen: {round(coefficient * 100, 2)}%")

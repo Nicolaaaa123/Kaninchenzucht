@@ -41,7 +41,7 @@ export function MatingSuggestions() {
       </Link>
       <h1>Paarungsvorschläge{animal.data ? ` für ${animalLabel(animal.data)}` : ""}</h1>
       <p className="hint" style={{ marginBottom: 16 }}>
-        Heuristische Rangliste aus letzter Bewertung, Inzuchtkoeffizient der Nachkommen, ergänzenden
+        Heuristische Rangliste aus der besten Bewertung jedes Tieres, Inzuchtkoeffizient der Nachkommen, ergänzenden
         Stärken/Schwächen und optional gezielt gewählten Bewertungspositionen — kein genetisches
         Zuchtwertmodell, sondern eine Diskussionsgrundlage. Gewichtung nach Belieben anpassen.
       </p>
