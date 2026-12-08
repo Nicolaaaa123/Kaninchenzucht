@@ -378,6 +378,7 @@ export interface ScannedScore {
 
 export interface ScanResult {
   photo_data_uri: string;
+  expert_name: string | null;
   exhibitor_number: string | null;
   exhibitor_name: string | null;
   exhibitor_address: string | null;
@@ -544,4 +545,5 @@ export interface ExpertStat {
 export interface ExpertsOverview {
   experts: ExpertStat[];
   without_expert_count: number;
+  without_expert: ExpertEvaluationRef[];
 }

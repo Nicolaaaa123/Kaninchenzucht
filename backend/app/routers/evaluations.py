@@ -95,6 +95,25 @@ def update_evaluation(
     return evaluation
 
 
+@router.put("/{evaluation_id}/expert", response_model=schemas.EvaluationOut)
+def set_evaluation_expert(
+    animal_id: uuid.UUID,
+    evaluation_id: uuid.UUID,
+    payload: schemas.EvaluationExpertUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
+    """Trägt nur den Experten nach -- alle anderen Angaben der Karte bleiben unverändert."""
+    _get_animal_or_404(db, animal_id, current_user.tenant_id)
+    evaluation = db.get(models.Evaluation, evaluation_id)
+    if not evaluation or evaluation.animal_id != animal_id:
+        raise HTTPException(status_code=404, detail="Bewertung nicht gefunden")
+    evaluation.expert_name = (payload.expert_name or "").strip() or None
+    db.commit()
+    db.refresh(evaluation)
+    return evaluation
+
+
 @router.delete("/{evaluation_id}", status_code=204)
 def delete_evaluation(
     animal_id: uuid.UUID,

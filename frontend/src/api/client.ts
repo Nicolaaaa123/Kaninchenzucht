@@ -288,6 +288,11 @@ export const api = {
         method: "PATCH",
         body: JSON.stringify(data),
       }),
+    setExpert: (animalId: string, evaluationId: string, expertName: string) =>
+      request<Evaluation>(`/api/animals/${animalId}/evaluations/${evaluationId}/expert`, {
+        method: "PUT",
+        body: JSON.stringify({ expert_name: expertName }),
+      }),
     remove: (animalId: string, evaluationId: string) =>
       request<void>(`/api/animals/${animalId}/evaluations/${evaluationId}`, { method: "DELETE" }),
   },

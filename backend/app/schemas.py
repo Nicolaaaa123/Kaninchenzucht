@@ -613,6 +613,12 @@ class ExpertStatOut(BaseModel):
 class ExpertsOverviewOut(BaseModel):
     experts: list[ExpertStatOut]
     without_expert_count: int
+    # die betreffenden Karten, damit man den Experten direkt nachtragen kann
+    without_expert: list[ExpertEvaluationRefOut] = []
+
+
+class EvaluationExpertUpdate(BaseModel):
+    expert_name: str | None = None
 
 
 class FeedPlanPointOut(BaseModel):
@@ -650,6 +656,7 @@ class AnimalLookupOut(BaseModel):
 
 class ScanResultOut(BaseModel):
     photo_data_uri: str
+    expert_name: str | None = None
     exhibitor_number: str | None = None
     exhibitor_name: str | None = None
     exhibitor_address: str | None = None

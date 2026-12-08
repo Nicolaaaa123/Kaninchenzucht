@@ -5,6 +5,7 @@ import { useAsync } from "../hooks/useAsync";
 import type { ScanResult, ScannedScore } from "../api/types";
 import { animalLabel } from "../utils/animalLabel";
 import { QuotaHint } from "../components/QuotaHint";
+import { ExpertInput } from "../components/ExpertInput";
 
 export function ScanEvaluationCard() {
   const navigate = useNavigate();
@@ -24,6 +25,7 @@ export function ScanEvaluationCard() {
   );
   const [evaluatedOn, setEvaluatedOn] = useState(() => new Date().toISOString().slice(0, 10));
   const [showName, setShowName] = useState("");
+  const [expertName, setExpertName] = useState("");
   const [exhibitorNumber, setExhibitorNumber] = useState("");
   const [exhibitorName, setExhibitorName] = useState("");
   const [exhibitorAddress, setExhibitorAddress] = useState("");
@@ -45,6 +47,7 @@ export function ScanEvaluationCard() {
       setResult(res);
       setAnimalId(res.matched_animal?.id ?? preselectedAnimalId);
       setShowName(res.show_name ?? "");
+      setExpertName(res.expert_name ?? "");
       setExhibitorNumber(res.exhibitor_number ?? "");
       setExhibitorName(res.exhibitor_name ?? "");
       setExhibitorAddress(res.exhibitor_address ?? "");
@@ -95,6 +98,7 @@ export function ScanEvaluationCard() {
       await api.evaluations.create(animalId, {
         evaluated_on: evaluatedOn,
         show_name: showName.trim() || null,
+        expert_name: expertName.trim() || null,
         exhibitor_number: exhibitorNumber.trim() || null,
         exhibitor_name: exhibitorName.trim() || null,
         exhibitor_address: exhibitorAddress.trim() || null,
@@ -200,6 +204,11 @@ export function ScanEvaluationCard() {
                 <div className="field">
                   <label htmlFor="scan-show">Ausstellung</label>
                   <input id="scan-show" type="text" value={showName} onChange={(e) => setShowName(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="scan-expert">Experte</label>
+                  <ExpertInput id="scan-expert" value={expertName} onChange={setExpertName} />
+                  {!expertName && <span className="hint">Nicht erkannt — bitte von der Karte ablesen.</span>}
                 </div>
                 <div className="field">
                   <label htmlFor="scan-weight">Gewicht (g)</label>

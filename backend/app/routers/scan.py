@@ -9,6 +9,7 @@ from app.auth import get_current_user
 from app.database import get_db
 from app.services.matching import match_animal_by_identifier
 from app.services import usage
+from app.services.experts import canonical_expert_names
 from app.services.vision import VisionNotConfigured, extract_evaluation_card_with_usage
 
 router = APIRouter(prefix="/api/scan", tags=["scan"])
@@ -60,6 +61,7 @@ async def scan_evaluation_card(
         exhibitor_number=extraction.exhibitor_number,
         exhibitor_name=extraction.exhibitor_name,
         exhibitor_address=extraction.exhibitor_address,
+        expert_name=canonical_expert_names(extraction.expert_name),
         show_name=extraction.show_name,
         breed_name=extraction.breed_name,
         identification_number=extraction.identification_number,

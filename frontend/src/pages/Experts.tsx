@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import { BreedColorFilter } from "../components/BreedColorFilter";
+import { MissingExperts } from "../components/MissingExperts";
 import { useAsync } from "../hooks/useAsync";
 import { animalLabel } from "../utils/animalLabel";
 
@@ -54,12 +55,7 @@ export function Experts() {
       {overview.loading && <p>Lade…</p>}
       {overview.error && <div className="error-banner">{overview.error}</div>}
 
-      {overview.data && overview.data.without_expert_count > 0 && (
-        <p className="hint" style={{ marginBottom: 12 }}>
-          {overview.data.without_expert_count} Bewertung(en) ohne Experten-Angabe sind hier nicht
-          enthalten — den Experten kannst du in der jeweiligen Bewertung beim Tier nachtragen.
-        </p>
-      )}
+      {overview.data && <MissingExperts rows={overview.data.without_expert} onSaved={overview.reload} />}
 
       {experts.map((x) => (
         <details className="card section expert-card" key={x.expert_name}>

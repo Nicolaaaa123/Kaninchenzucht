@@ -104,11 +104,11 @@ def experts_overview(
     evaluations = db.execute(stmt).unique().scalars().all()
 
     by_expert: dict[str, list[models.Evaluation]] = {}
-    without_expert = 0
+    without_expert: list[models.Evaluation] = []
     for ev in evaluations:
         names = [n.strip() for n in (ev.expert_name or "").split(" / ") if n.strip()]
         if not names:
-            without_expert += 1
+            without_expert.append(ev)
             continue
         for name in dict.fromkeys(names):
             by_expert.setdefault(name, []).append(ev)
@@ -151,7 +151,22 @@ def experts_overview(
             )
         )
     experts.sort(key=lambda x: (-x.evaluation_count, x.expert_name))
-    return schemas.ExpertsOverviewOut(experts=experts, without_expert_count=without_expert)
+    return schemas.ExpertsOverviewOut(
+        experts=experts,
+        without_expert_count=len(without_expert),
+        without_expert=[
+            schemas.ExpertEvaluationRefOut(
+                evaluation_id=e.id,
+                animal_id=e.animal_id,
+                animal_chip_number=e.animal.chip_number,
+                animal_name=e.animal.name,
+                evaluated_on=e.evaluated_on,
+                show_name=e.show_name,
+                total_score=e.total_score,
+            )
+            for e in without_expert
+        ],
+    )
 
 
 @router.get("/season-evaluations", response_model=list[schemas.SeasonEvaluationStatOut])

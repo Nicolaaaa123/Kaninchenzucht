@@ -12,6 +12,7 @@ import anthropic
 from pydantic import BaseModel
 
 from app.config import settings
+from app.services.experts import OFFICIAL_EXPERTS
 
 MODEL = "claude-sonnet-5"
 
@@ -25,6 +26,7 @@ class EvaluationCardExtraction(BaseModel):
     exhibitor_number: str | None = None
     exhibitor_name: str | None = None
     exhibitor_address: str | None = None
+    expert_name: str | None = None  # Experte/Preisrichter, der die Karte ausgefüllt hat
     show_name: str | None = None
     breed_name: str | None = None
     identification_number: str | None = None  # Chip-Nummer oder Ohrmarke, wie auf der Karte vermerkt
@@ -51,10 +53,20 @@ einfach genau das wieder, was auf der Karte steht, ohne die Nummer zu vervollst�
 Grannenhaare" usw.) mit ihrer jeweiligen Punktzahl — in der Reihenfolge, wie sie auf \
 der Karte stehen
 - Die Gesamtpunktzahl
+- Der Experte (Preisrichter), der die Karte ausgefüllt hat: meist unten bei "Experte"/"Preisrichter", \
+als Stempel oder Unterschrift, oft mit Wohnort. Nur Vor- und Nachname angeben, ohne Adresse; bei zwei \
+Experten beide mit " / " trennen. Nicht mit dem Aussteller verwechseln.
 
 Wenn ein Feld nicht lesbar oder nicht vorhanden ist, lass es leer (null) — rate nichts. \
 Handschrift ist nicht immer eindeutig; gib deine beste Einschätzung, aber erfinde keine \
 Werte, die nicht erkennbar sind. Notiere unklare oder besondere Stellen im notes-Feld."""
+
+
+# Hilft beim Entziffern von Handschrift/Stempeln
+PROMPT += (
+    "\n\nBekannte Experten (diese Schreibweise verwenden, wenn der Name auf der Karte eindeutig dazu passt, "
+    "sonst genau das wiedergeben, was dasteht): " + ", ".join(OFFICIAL_EXPERTS)
+)
 
 
 class VisionNotConfigured(RuntimeError):
